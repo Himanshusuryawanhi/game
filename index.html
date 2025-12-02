@@ -3,94 +3,240 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Game Launcher</title>
+    <title>Tic-Tac-Toe</title>
     <!-- Load Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Configure Tailwind for 'Inter' font -->
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        'primary': '#4f46e5', // Indigo 600
-                        'primary-dark': '#4338ca', // Indigo 700
-                        'accent': '#a5b4fc', // Indigo 300
-                    }
-                }
-            }
-        }
-    </script>
     <style>
-        /* Custom styles for background and button effect */
-        body {
-            background-color: #f3f4f6; /* Light gray background */
+        /* Custom styles for the board grid lines */
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            width: 100%;
+            max-width: 400px; /* Max size for the board */
+            margin: 0 auto;
+            border: 4px solid #3b82f6; /* Blue border */
+            border-radius: 12px;
+            overflow: hidden;
+            aspect-ratio: 1 / 1; /* Force a perfect square */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
         }
-        .btn-launch {
-            transition: all 0.2s ease-in-out;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+
+        .cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem; /* Large marker size */
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.15s ease-in-out;
+            border: 2px solid #60a5fa; /* Lighter blue separator */
+            min-height: 100px;
         }
-        .btn-launch:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+
+        /* Remove borders for the edge cells to prevent double-thickness at the grid perimeter */
+        .cell:nth-child(-n + 3) { border-top: none; } /* Top row */
+        .cell:nth-child(3n + 1) { border-left: none; } /* Left column */
+        .cell:nth-child(3n) { border-right: none; } /* Right column */
+        .cell:nth-child(n + 7) { border-bottom: none; } /* Bottom row */
+
+        /* Hover effect */
+        .cell:hover:not(.filled) {
+            background-color: #eff6ff; /* Lightest blue on hover */
         }
-        .btn-launch:active {
-            transform: translateY(0);
-            box-shadow: none;
+
+        .win-highlight {
+            background-color: #6ee7b7 !important; /* Green background for winning cells */
+            transition: background-color 0.5s ease;
         }
     </style>
+    <script>
+        // Game state variables
+        let board = ["", "", "", "", "", "", "", "", ""];
+        let currentPlayer = "X"; // Start with Player X
+        let gameActive = true;
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
+            [0, 4, 8], [2, 4, 6]             // Diagonals
+        ];
+
+        // Emojis for display
+        const playerEmojis = { "X": "❌", "O": "⭕️" };
+
+        /**
+         * Updates the status message displayed to the user.
+         */
+        const updateStatus = () => {
+            const statusDisplay = document.getElementById('game-status');
+            if (!statusDisplay) return;
+
+            if (gameActive) {
+                statusDisplay.innerHTML = `<span class="text-gray-700">Current Player:</span> <span class="text-blue-600 font-extrabold text-3xl">${playerEmojis[currentPlayer]}</span>`;
+            } else if (checkWin()) {
+                // Determine the winner (the player who just made the winning move, which is the *previous* player)
+                const winner = currentPlayer === "X" ? "O" : "X";
+                statusDisplay.innerHTML = `<span class="text-green-600 font-extrabold text-3xl">${playerEmojis[winner]} Wins! 🎉</span>`;
+            } else {
+                statusDisplay.innerHTML = `<span class="text-yellow-600 font-extrabold text-3xl">It's a Draw! 🤝</span>`;
+            }
+        };
+
+        /**
+         * Checks if the current board state satisfies any winning condition.
+         * @returns {boolean} True if there is a winner, false otherwise.
+         */
+        const checkWin = () => {
+            let roundWon = false;
+            let winningCells = [];
+
+            for (let i = 0; i < winningConditions.length; i++) {
+                const winCondition = winningConditions[i];
+                // Check the three positions defined in the winning condition
+                let a = board[winCondition[0]];
+                let b = board[winCondition[1]];
+                let c = board[winCondition[2]];
+
+                if (a === "" || b === "" || c === "") {
+                    continue; // Skip if any cell is empty
+                }
+                if (a === b && b === c) {
+                    roundWon = true;
+                    winningCells = winCondition;
+                    break;
+                }
+            }
+
+            if (roundWon) {
+                gameActive = false;
+                // Highlight the winning cells
+                winningCells.forEach(index => {
+                    const cellElement = document.getElementById(`cell-${index}`);
+                    if (cellElement) {
+                        cellElement.classList.add('win-highlight');
+                    }
+                });
+                return true;
+            }
+
+            return false;
+        };
+
+        /**
+         * Checks if the game is a draw (board full and no winner).
+         * @returns {boolean} True if the game is a draw.
+         */
+        const checkDraw = () => {
+            return !board.includes("");
+        };
+
+        /**
+         * Handles a click on one of the 9 grid cells.
+         * @param {number} clickedCellIndex - The index (0-8) of the clicked cell.
+         */
+        const handleClick = (clickedCellIndex) => {
+            const clickedCell = document.getElementById(`cell-${clickedCellIndex}`);
+
+            // 1. Guard Clauses: Check if the game is active or if the cell is already filled
+            if (!gameActive || board[clickedCellIndex] !== "") {
+                return;
+            }
+
+            // 2. Update state (model)
+            board[clickedCellIndex] = currentPlayer;
+
+            // 3. Update view
+            clickedCell.innerHTML = playerEmojis[currentPlayer];
+            clickedCell.classList.add('filled');
+
+            // 4. Check status
+            if (checkWin()) {
+                updateStatus();
+                return;
+            }
+
+            if (checkDraw()) {
+                gameActive = false;
+                updateStatus();
+                return;
+            }
+
+            // 5. Switch player
+            currentPlayer = currentPlayer === "X" ? "O" : "X";
+            updateStatus();
+        };
+
+        /**
+         * Resets the game to its initial state.
+         */
+        const resetGame = () => {
+            board = ["", "", "", "", "", "", "", "", ""];
+            currentPlayer = "X";
+            gameActive = true;
+
+            // Clear the visual board
+            for (let i = 0; i < 9; i++) {
+                const cell = document.getElementById(`cell-${i}`);
+                if (cell) {
+                    cell.innerHTML = "";
+                    cell.classList.remove('filled', 'win-highlight');
+                }
+            }
+            updateStatus();
+        };
+
+        // Initialize the game when the page loads
+        window.onload = () => {
+            // Attach click handlers to all cells
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach((cell, index) => {
+                cell.addEventListener('click', () => handleClick(index));
+            });
+            // Attach click handler to the reset button
+            document.getElementById('reset-button').addEventListener('click', resetGame);
+            // Set initial status
+            updateStatus();
+        };
+    </script>
 </head>
-<body class="font-sans flex items-center justify-center min-h-screen p-4">
+<body class="bg-gray-50 min-h-screen flex items-start justify-center p-4">
 
-    <!-- Main Content Card -->
-    <div class="bg-white p-8 md:p-12 rounded-2xl shadow-xl max-w-lg w-full text-center border border-gray-100">
+    <!-- Main Game Container -->
+    <div class="w-full max-w-xl bg-white shadow-2xl rounded-xl p-6 md:p-10 mt-10">
 
-        <!-- Header/Title -->
-        <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 mb-4 tracking-tight">
-            The Adventure Awaits
+        <h1 class="text-4xl md:text-5xl font-extrabold text-center text-gray-800 mb-6 font-inter">
+            Tic-Tac-Toe
         </h1>
-        
-        <!-- Description -->
-        <p class="text-lg text-gray-500 mb-8">
-            Click the button below to start playing your game immediately.
-        </p>
 
-        <!-- Launch Button -->
-        <button id="launchGameButton" 
-                class="btn-launch 
-                       w-full md:w-auto px-10 py-4 
-                       text-xl font-bold 
-                       bg-primary hover:bg-primary-dark 
-                       text-white 
-                       rounded-full 
-                       focus:outline-none focus:ring-4 focus:ring-accent focus:ring-opacity-50">
-            Play the Game
-        </button>
+        <!-- Game Status Display -->
+        <div id="game-status" class="text-center h-12 mb-8 flex items-center justify-center border-b-2 border-blue-100 pb-2 text-2xl">
+            <!-- Status text updated by JavaScript -->
+        </div>
 
-        <!-- Footer/Link Reference (Subtle) -->
-        <div class="mt-8 pt-4 border-t border-gray-100">
-            <p class="text-xs text-gray-400">
-                Launching external content: <a href="https://super-muffin-2550fa.netlify.app/" target="_blank" class="hover:text-primary">super-muffin-2550fa.netlify.app</a>
-            </p>
+        <!-- Tic-Tac-Toe Board Grid -->
+        <div class="board-grid">
+            <!-- 9 cells generated using a loop, 0 to 8 -->
+            <div id="cell-0" class="cell"></div>
+            <div id="cell-1" class="cell"></div>
+            <div id="cell-2" class="cell"></div>
+            <div id="cell-3" class="cell"></div>
+            <div id="cell-4" class="cell"></div>
+            <div id="cell-5" class="cell"></div>
+            <div id="cell-6" class="cell"></div>
+            <div id="cell-7" class="cell"></div>
+            <div id="cell-8" class="cell"></div>
+        </div>
+
+        <!-- Reset Button -->
+        <div class="mt-8 text-center">
+            <button id="reset-button"
+                    class="px-8 py-3 bg-red-500 hover:bg-red-600 text-white font-semibold text-lg rounded-full shadow-lg transition duration-200 ease-in-out transform hover:scale-105 active:scale-95 focus:outline-none focus:ring-4 focus:ring-red-300">
+                <span class="mr-2">🔄</span> Reset Game
+            </button>
         </div>
 
     </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const button = document.getElementById('launchGameButton');
-            const gameUrl = "https://super-muffin-2550fa.netlify.app/";
-
-            button.addEventListener('click', () => {
-                // Open the specified URL in a new browser tab
-                window.open(gameUrl, '_blank');
-
-                // Optional: Provide visual feedback (you can replace this with a temporary message box if needed)
-                console.log("Launching game: " + gameUrl);
-            });
-        });
-    </script>
 </body>
 </html>
